@@ -1,0 +1,107 @@
+name: Deploy EthosoftLib to FTP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      protocol:
+        description: "FTPS (recommended) or plain FTP (unencrypted)"
+        type: choice
+        options:
+          - ftps
+          - ftp
+        default: ftps
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ethosoftlib-ftp-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Stage tracked project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ethosoftlib-deploy"
+          git archive HEAD README.md pyproject.toml setup.py src docs scripts tests |
+            tar -xf - -C "$RUNNER_TEMP/ethosoftlib-deploy"
+
+      - name: Upload to public_html
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PROTOCOL: ${{ inputs.protocol || 'ftps' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import ssl
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          server = os.environ["FTP_SERVER"].strip()
+          username = os.environ["FTP_USERNAME"]
+          password = os.environ["FTP_PASSWORD"]
+          protocol = os.environ["FTP_PROTOCOL"]
+          if not all((server, username, password)):
+              raise SystemExit("Missing one or more FTP repository secrets.")
+          endpoint = urlsplit(server if "://" in server else "//" + server)
+          if (endpoint.scheme not in ("", "ftp", "ftps") or not endpoint.hostname
+                  or endpoint.username or endpoint.password
+                  or endpoint.path not in ("", "/") or endpoint.query or endpoint.fragment):
+              raise SystemExit("FTP_SERVER must be a hostname or FTP URL without credentials or a path.")
+          if protocol not in ("ftp", "ftps"):
+              raise SystemExit("Unsupported FTP protocol.")
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "ethosoftlib-deploy"
+          if any(p.is_symlink() for p in root.rglob("*")):
+              raise SystemExit("Deployment contains a symbolic link; refusing to upload.")
+          client = (ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60)
+                    if protocol == "ftps" else ftplib.FTP(timeout=60))
+
+          count = 0
+          def upload(directory):
+              global count
+              for entry in sorted(directory.iterdir()):
+                  if entry.is_dir():
+                      try:
+                          client.mkd(entry.name)
+                      except ftplib.error_perm:
+                          pass  # Existing directory is fine; cwd validates access.
+                      client.cwd(entry.name)
+                      upload(entry)
+                      client.cwd("..")
+                  elif entry.is_file():
+                      with entry.open("rb") as source:
+                          client.storbinary("STOR " + entry.name, source)
+                      count += 1
+
+          try:
+              client.connect(endpoint.hostname, endpoint.port or 21)
+              client.login(username, password)
+              if protocol == "ftps":
+                  client.prot_p()
+              client.set_pasv(True)
+              # Require the expected directory to exist; never create a second web root.
+              client.cwd("public_html")
+              upload(root)
+              client.quit()
+          finally:
+              client.close()
+          print(f"Successfully uploaded {count} files to public_html/.")
+          PY
