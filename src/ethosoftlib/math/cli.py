@@ -44,8 +44,7 @@ def _translate(args):
                 new = t.translate_record(json.loads(line), fields=fields, tools=args.tools)
                 if new is not None:
                     ok += 1
-                    fout.write(json.dumps(new, ensure_ascii=False) + "
-")
+                    fout.write(json.dumps(new, ensure_ascii=False) + "\n")
         print(f"satir={n} cevrilen={ok} atilan={n - ok}")
     else:
         print(t.translate(args.text if args.text is not None else sys.stdin.read(), tools=args.tools))
