@@ -23,6 +23,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+gulec = ["torch>=2.4"]
 hub = ["huggingface_hub>=0.30"]
 math = ["sympy>=1.12"]
 translate = ["sympy>=1.12", "torch", "transformers>=4.33", "sentencepiece"]
@@ -42,6 +43,7 @@ where = ["src"]
 include = ["ethosoftlib*"]
 
 [tool.setuptools.package-data]
+"ethosoftlib.gulec.tokenization" = ["MixedWordRealizer.java"]
 "ethosoftlib.mercan" = ["lib/*.so", "lib/*.dylib", "lib/*.dll"]
 "ethosoftlib.nedo" = ["lib/*.so", "lib/*.dylib", "lib/*.dll", "lib/*.txt"]
 "ethosoftlib.sop.runtime" = ["tool_registry.json"]

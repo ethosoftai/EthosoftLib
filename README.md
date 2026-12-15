@@ -238,3 +238,11 @@ without collecting or storing long-lived API tokens.
 
 See [the PyPI release guide](docs/PYPI_RELEASE.md) for first-time account
 setup, safe dry runs, release tags and native wheel limitations.
+
+## Güleç architecture (experimental)
+
+The independent `ethosoftlib.gulec` module provides the V2 contextual
+encoder, ordered ragged composer and V4 tokenizer adapter. Install the
+optional `gulec` extra for PyTorch. The compatible external Nedo/Java
+tokenizer assets and trained checkpoints are **not bundled**.
+See [Güleç SDK](docs/GULEC.md) for the API, limitations and asset contract.
