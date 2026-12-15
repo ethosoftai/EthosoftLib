@@ -124,3 +124,9 @@ providers.register(
     "document", "ocr", "ethosoftlib.ocr:read",
     description="PDF text extraction with scanned-page detection; OCR engine pending",
 )
+
+# Optional independent experimental Güleç architecture, not the Mercan runtime.
+providers.register(
+    "model", "gulec-encoder", "ethosoftlib.gulec:GulecEncoder",
+    description="Güleç V2 contextual encoder (optional PyTorch)",
+)
